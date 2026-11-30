@@ -7,6 +7,7 @@
 | Store | Yeouido Riverside Café, a virtual café serving drinks and pastries. |
 | Location and trade area | Near [Yeouido Hangang Park](https://english.seoul.go.kr/hangang-parks/) in Yeongdeungpo-gu, Seoul. The assumed trade area includes the park, nearby offices, and residences. |
 | Replay layout | The café sits beside the Han River, with an open terrace facing the water. The office and apartment buildings sit across the street on the inland side. |
+| Replay hosting | Vercel serves the saved HTML page and its two JSON files from `Store/public`. Simulation and training run locally. |
 | Calendar seasons | The replay and evaluation summary use Seoul's calendar seasons. Spring is March–May, summer June–August, autumn September–November, and winter December–February. A 30-day evaluation window is grouped by its midpoint date for seasonal comparisons. |
 | Main customers | Assumed to be adult office workers, local residents, and park visitors. |
 | Customer scale | Assumption: 100 registered customers, one per persona, all initially opted in to receive outreach. |
@@ -86,3 +87,4 @@ Record each change, why it was made, and its result.
 | 2026-11-16 | Fixed learning-curve export to use a file-only Matplotlib backend. | The macOS display backend aborted when the training script saved its first chart. | The full run saved its chart and completed evaluation after the fix. |
 | 2026-11-16 | Completed 60,416 PPO training steps and the initial held-out evaluation. | Run the full training requested by the user. | Saved the model, learning curve, 1,000 experience samples, and replay. Mean 30-day profit was ₩1,406,000, with a worst opt-out share of 81%, above the 5% limit. |
 | 2026-11-16 | Added four calendar seasons to the scene and the evaluation summary. | Show spring, summer, autumn, and winter as requested. | Checked spring blossoms, summer green, autumn foliage, and winter bare branches. Each seasonal comparison uses three evaluation windows grouped by midpoint date. |
+| 2026-11-30 | Configured static replay hosting for Vercel projects rooted at the repository, `Store`, or `Store/public`. | Vercel tried to start a Python web server and could not find an entrypoint. | Local Vercel builds from all three roots produced the replay page and both JSON files. |

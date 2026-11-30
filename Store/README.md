@@ -13,6 +13,8 @@ From this folder in VS Code, run `uv sync --locked` to install the Python 3.12 e
 
 Use `uv run check.py` to verify customer traits. After menu item 1, run `uv run python -m http.server 8000 --bind 127.0.0.1 --directory public` and open [the local replay](http://127.0.0.1:8000) in a browser.
 
+Vercel serves the saved replay from `Store/public`. When importing the repository, leave Root Directory at the repository root. Existing projects rooted at `Store` or `Store/public` also read a `vercel.json` from their selected directory. Each configuration skips installation and serves the replay files directly.
+
 The replay's Episode menu labels the season and start date. Trees and ground colors follow each day's calendar season. After full training, the replay includes PPO v1 and `results/summary_v1.md` compares its results across all four seasons.
 
 `project_spec.md` records the model and assumptions. The `data/` folder contains the synthetic customer profiles, their price sensitivity estimates, and daily rain and calendar inputs. `results/` contains the latest summaries, action logs, and run history. `public/` contains the replay and the data used to draw it.
