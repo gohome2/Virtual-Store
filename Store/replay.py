@@ -20,6 +20,9 @@ from config import (
 from env import ACTION_NAMES, COUPON, FULL_PRICE_CONTRIBUTION_KRW, OPT_OUT_FATIGUE, RAIN_THRESHOLD_MM
 from reward_v2 import RISK_CONTACT_PENALTY
 
+# Store-wide demand assumption: regular full-price walk-ins supplement the outreach cohort.
+DAILY_WALK_INS = 191
+INGREDIENT_COST_PER_ORDER_KRW = 3200
 PROJECT_NAME = "Yeouido Riverside Café"
 # Display sample requested in the guide. The full training curves stay in results/.
 MAX_CURVE_POINTS = 500
@@ -190,6 +193,16 @@ def _record(path, customers, key, label):
     }
 
 
+def add_store_sales(record):
+    """Combine recorded purchases and assumed walk-ins for the café-wide replay."""
+    for episode in record["episodes"]:
+        for day in episode["days"]:
+            day["walk_ins"] = DAILY_WALK_INS
+            day["sales"] = len(day["visitors"]) + day["walk_ins"]
+            day["store_profit_krw"] = day["profit_krw"] + DAILY_WALK_INS * FULL_PRICE_CONTRIBUTION_KRW
+            day["revenue_krw"] = day["store_profit_krw"] + day["sales"] * INGREDIENT_COST_PER_ORDER_KRW
+
+
 def _write_payloads(output_dir, payloads):
     output_dir.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output_dir) as scratch:
@@ -249,6 +262,9 @@ def export_replay(
                 continue
         records.append(_record(path, customers, key, label))
 
+    for record in records:
+        add_store_sales(record)
+
     replay = {
         "project": {
             "name": PROJECT_NAME,
@@ -275,6 +291,7 @@ def export_v2_replay(
 ) -> None:
     customers = set(_load_personas(personas_path))
     record = _record(logs_dir / "ppo_v2.csv", customers, "ppo_v2", "Trained policy PPO v2")
+    add_store_sales(record)
     _write_payloads(output_dir, {
         "replays_v2.json": {"records": [record]},
         "learning_curves.json": _learning_curves(logs_dir.parent, output_dir),

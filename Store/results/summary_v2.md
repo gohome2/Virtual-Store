@@ -1,7 +1,7 @@
 # PPO v2 evaluation
 
 All policies used the same 12 held-out 30-day windows, customers and seeds. The opt-out limit is 5% in each window.
-Profit in KRW is the mean café contribution per window. Reward points and executed action counts are totals across all windows. Every policy is scored with the v2 formula for comparison. The profit term on the PPO v1 row also gives its original v1 reward total.
+Profit here covers the outreach cohort only. The store-wide replay also includes assumed walk-in sales. Reward points and executed action counts are totals across all windows. Every policy is scored with the v2 formula for comparison. The profit term on the PPO v1 row also gives its original v1 reward total.
 
 | Policy | Mean 30-day profit (KRW) | Mean opt-outs | Worst opt-outs | Meets limit | Mean daily visitors | Nothing | Messages | Coupons | Profit term (points) | Risk penalty (points) | V2 total (points) |
 | --- | ---: | ---: | ---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

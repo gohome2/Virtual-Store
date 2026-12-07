@@ -33,7 +33,10 @@
   .status-meta { font-size: 12px; color: var(--muted); }
   .status-weather { margin-top: 11px; padding-top: 9px; border-top: 1px solid var(--border); font-size: 11px; }
   #clock { font-variant-numeric: tabular-nums; font-weight: 750; font-size: 17px; }
-  .project { top: 138px; left: 20px; width: 274px; }
+  .live-sales { margin-top: 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .live-sales div { display: flex; justify-content: space-between; }
+  .live-sales dd { font-weight: 700; }
+  .project { top: 192px; left: 20px; width: 274px; }
   .results { top: 20px; right: 20px; width: 328px; max-height: calc(100svh - 156px); overflow: auto; }
   details summary { list-style: none; cursor: pointer; padding: 12px 16px; font-weight: 750; }
   details summary::-webkit-details-marker { display: none; }
@@ -106,6 +109,7 @@
   .date-key { display: flex; gap: 10px; align-items: center; color: var(--muted); font-size: 11px; }
   .key { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
   .key::before { content: ''; width: 8px; height: 8px; border-radius: 3px; background: #d5e6dc; }
+  .key.snow::before, #timeline button.snow { background: #e4eaf4; }
   .key.rain::before { background: #a9c8dc; }
   #timeline { display: grid; grid-template-columns: repeat(var(--days, 30), minmax(0, 1fr)); gap: 3px; margin-top: 9px; }
   #timeline button { height: 20px; overflow: hidden; padding: 0; font-size: 9px; background: #d5e6dc; border: 0; border-radius: 4px; }
@@ -122,7 +126,7 @@
   }
   @media (max-width: 720px) {
     .status { top: 10px; width: 232px; padding: 11px 13px; }
-    .project { top: 110px; width: 220px; }
+    .project { top: 166px; width: 220px; }
     .project-grid, .record-line { padding: 7px 12px; }
     .project-grid > div { min-height: 18px; }
     .project summary, .results summary { padding: 9px 12px; }
@@ -144,6 +148,11 @@
   <h1 id="store-name">Yeouido Riverside Café</h1>
   <div class="status-meta"><span id="date">Evaluation replay</span><span id="day-number"></span></div>
   <div class="status-weather"><span id="weather">Loading weather…</span><time id="clock">—</time></div>
+  <dl class="live-sales" aria-label="Sales today so far">
+    <div><dt>Sales today</dt><dd id="live-sales">—</dd></div>
+    <div><dt>Revenue</dt><dd id="live-revenue">—</dd></div>
+    <div><dt>Contribution profit</dt><dd id="live-profit">—</dd></div>
+  </dl>
 </section>
 <details class="card project" open>
   <summary>About this project</summary>
@@ -151,6 +160,7 @@
     <div><dt>Project</dt><dd title="Yeouido Riverside Café · Drinks and pastries">Riverside café · Pastries</dd></div>
     <div><dt>Decision</dt><dd title="Choose one morning outreach action per eligible customer">Daily outreach per customer</dd></div>
     <div><dt>Goal</dt><dd title="Maximize contribution profit while keeping opt-outs at or below 5%">Profit · At most 5% opt-outs</dd></div>
+    <div><dt>Store demand</dt><dd id="store-demand">—</dd></div>
     <div><dt>Agent</dt><dd>Café manager</dd></div>
     <div><dt>State</dt><dd title="Price sensitivity, fatigue, outreach eligibility, weekend, public holiday, and remaining days">Price · Fatigue · Opt-in +3</dd></div>
     <div><dt>Action</dt><dd title="No outreach, menu message, or a same-day coupon">None · Message · Coupon</dd></div>
@@ -171,10 +181,12 @@
     <table class="metrics" aria-labelledby="overall-context">
       <thead><tr><th scope="col">Per window</th><th scope="col"><span class="replay-ink"><i class="series-mark"></i>Replay</span></th><th scope="col"><span class="compare-ink"><i class="series-mark"></i>Compare</span></th></tr></thead>
       <tbody>
-        <tr class="profit-row"><th scope="row">Mean profit</th><td id="overall-profit" class="replay-ink">—</td><td id="comparison-profit" class="compare-ink">—</td></tr>
+        <tr class="profit-row"><th scope="row">Contribution profit</th><td id="overall-profit" class="replay-ink">—</td><td id="comparison-profit" class="compare-ink">—</td></tr>
+        <tr><th scope="row">Sales revenue</th><td id="overall-revenue">—</td><td id="comparison-revenue">—</td></tr>
+        <tr><th scope="row">Sales per day</th><td id="overall-daily-sales">—</td><td id="comparison-daily-sales">—</td></tr>
         <tr><th scope="row">Mean opt-outs</th><td id="overall-opt-outs">—</td><td id="comparison-opt-outs">—</td></tr>
         <tr><th scope="row">Worst opt-outs</th><td id="overall-worst">—</td><td id="comparison-worst">—</td></tr>
-        <tr><th scope="row">Mean visits</th><td id="overall-visits">—</td><td id="comparison-visits">—</td></tr>
+        <tr><th scope="row">Paying customers</th><td id="overall-visits">—</td><td id="comparison-visits">—</td></tr>
         <tr><th scope="row">Mean redemptions</th><td id="overall-coupons">—</td><td id="comparison-coupons">—</td></tr>
       </tbody>
     </table>
@@ -189,12 +201,14 @@
       <canvas id="result-chart" role="img" aria-labelledby="chart-title" aria-describedby="chart-detail"></canvas>
       <p id="chart-detail"></p>
     </figure>
+    <p class="metrics-title" id="day-sales"></p>
     <p class="metrics-title">This episode through the selected day</p>
     <dl class="totals">
       <div><dt>Contribution profit</dt><dd id="episode-profit">—</dd></div>
-      <div><dt>Reward</dt><dd id="episode-reward">—</dd></div>
+      <div><dt>Sales revenue</dt><dd id="episode-revenue">—</dd></div>
+      <div><dt>Outreach reward</dt><dd id="episode-reward">—</dd></div>
       <div><dt>Opt-outs</dt><dd id="episode-opt-outs">—</dd></div>
-      <div><dt>Visits</dt><dd id="episode-visits">—</dd></div>
+      <div><dt>Paying customers</dt><dd id="episode-visits">—</dd></div>
       <div><dt>Coupons redeemed</dt><dd id="episode-coupons">—</dd></div>
     </dl>
   </div>
@@ -209,12 +223,12 @@
     <label class="play-speed">Speed
       <select id="speed" aria-label="Playback speed">
         <option value="1">1×</option>
-        <option value="10">10×</option>
+        <option value="10" selected>10×</option>
         <option value="30">30×</option>
         <option value="60">60×</option>
       </select>
     </label>
-    <div class="date-key" aria-label="Date legend"><span class="key">Dry day</span><span class="key rain">Rainy day</span></div>
+    <div class="date-key" aria-label="Date legend"><span class="key">Dry day</span><span class="key rain">Rainy day</span><span class="key snow">Illustrated snow</span></div>
   </div>
   <div id="timeline" aria-label="Jump to day"></div>
   <p class="sources">Rainfall · <a href="https://open-meteo.com/en/docs/historical-weather-api">Open-Meteo ERA5</a> · Personas adapted from <a href="https://huggingface.co/datasets/nvidia/Nemotron-Personas-Korea">NVIDIA Nemotron-Personas-Korea</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · Holidays · <a href="https://holidays.readthedocs.io/">Python Holidays</a></p>
@@ -245,6 +259,7 @@ const state = {
   episode: null,
   day: 0,
   minute: 0,
+  streetSeconds: 0,
   playing: false,
   lastFrame: 0,
   average: new Map(),
@@ -304,18 +319,25 @@ function currentDay() {
   return state.episode?.days[state.day];
 }
 
-function dailyRain(day) {
-  return day?.rainy === true;
+// Illustration assumptions: street density and winter precipitation style.
+const streetScene = { pedestrians: 48, carsPerLane: 6, start: -25, length: 85, flakes: 120 };
+const carColors = ["#be6152", "#d7d9c9", "#568193", "#d7ad62", "#588077", "#73809c"];
+const weatherNames = { dry: "Clear", rain: "Rain", snow: "Illustrated snow" };
+
+function dayWeather(day) {
+  if (!day?.rainy) return "dry";
+  return seasonForDate(day.date) === seasonPalettes.winter ? "snow" : "rain";
 }
 
 function totals(days) {
-  const result = { profit: 0, reward: 0, rewardRecorded: true, optOuts: 0, visits: 0, coupons: 0 };
+  const result = { profit: 0, revenue: 0, reward: 0, rewardRecorded: true, optOuts: 0, visits: 0, coupons: 0 };
   for (const day of days) {
-    result.profit += day.profit_krw;
+    result.profit += day.store_profit_krw;
+    result.revenue += day.revenue_krw;
     if (typeof day.reward === "number") result.reward += day.reward;
     else result.rewardRecorded = false;
     result.optOuts += day.opt_outs;
-    result.visits += day.visitors.length;
+    result.visits += day.sales;
     result.coupons += day.visitors.filter((visitor) => visitor.redeemed_coupon).length;
   }
   return result;
@@ -323,7 +345,7 @@ function totals(days) {
 
 function average(record) {
   const sums = record.episodes.map((episode) => totals(episode.days));
-  const result = Object.fromEntries(["profit", "optOuts", "visits", "coupons"].map((key) => [
+  const result = Object.fromEntries(["profit", "revenue", "optOuts", "visits", "coupons"].map((key) => [
     key, sums.reduce((sum, item) => sum + item[key], 0) / sums.length,
   ]));
   result.worst = Math.max(...sums.map((item) => item.optOuts));
@@ -344,7 +366,7 @@ function matchedEpisode() {
 
 function cumulativeProfit(episode) {
   let profit = 0;
-  return episode.days.map((day, i) => [i + 1, profit += day.profit_krw]);
+  return episode.days.map((day, i) => [i + 1, profit += day.store_profit_krw]);
 }
 
 function plotSeries(lines, selectedDay) {
@@ -427,7 +449,7 @@ function updateChart() {
     }
   } else if (state.chart === "reward") {
     const unit = trained ? "points" : "KRW";
-    title = "Daily replay reward · " + unit;
+    title = "Daily outreach reward · " + unit;
     detail = "Daily reward unavailable for this window";
     if (state.episode.days.every((item) => Number.isFinite(item.reward))) {
       lines.push({points: state.episode.days.map((item, i) => [i + 1, item.reward]), color: replayColor});
@@ -457,6 +479,8 @@ function updateResult() {
   text("overall-context", count === otherCount ? count + " evaluation windows each"
     : "Evaluation windows · Replay " + count + " · Compare " + otherCount);
   for (const [prefix, item] of [["overall", selected], ["comparison", compared]]) {
+    text(prefix + "-revenue", money(item.revenue));
+    text(prefix + "-daily-sales", numbers.format(item.visits / state.project.episode_days));
     text(prefix + "-profit", money(item.profit));
     text(prefix + "-opt-outs", percent(item.optOuts));
     text(prefix + "-worst", percent(item.worst));
@@ -479,7 +503,12 @@ function updateResult() {
   } else {
     ref.textContent = "Selective rule replay unavailable";
   }
+  const day = currentDay();
+  text("store-demand", day.walk_ins + " walk-ins/day + outreach customers");
+  text("day-sales", dateLabel(day.date) + " · " + day.sales + " sales · " + money(day.revenue_krw)
+    + " revenue · " + money(day.store_profit_krw) + " contribution profit");
   const episode = totals(state.episode.days.slice(0, state.day + 1));
+  text("episode-revenue", money(episode.revenue));
   text("episode-profit", money(episode.profit));
   text("episode-reward", episode.rewardRecorded ? numbers.format(episode.reward) : "Unavailable");
   text("episode-opt-outs", episode.optOuts + " (" + percent(episode.optOuts) + ")");
@@ -505,10 +534,11 @@ function updateClock() {
   text("clock", hh + ":" + mm);
   get("clock").dateTime = hh + ":" + mm;
   const day = currentDay();
-  const condition = dailyRain(day) ? "☂ Rain" : nightLevel(clock) > 0.65 ? "☾ Clear" : "☀ Clear";
+  const mode = dayWeather(day);
+  const condition = mode === "snow" ? "❄ Illustrated snow" : mode === "rain" ? "☂ Rain" : nightLevel(clock) > 0.65 ? "☾ Clear" : "☀ Clear";
   const season = seasonForDate(day.date);
   const weather = typeof day.rainfall_mm === "number"
-    ? condition + " · " + numbers.format(day.rainfall_mm) + " mm"
+    ? condition + " · " + numbers.format(day.rainfall_mm) + (mode === "snow" ? " mm rainfall" : " mm")
     : "Weather unavailable";
   text("weather", (season ? season.name + " · " : "") + weather);
 }
@@ -536,7 +566,6 @@ function setDay(value) {
 
 function selectEpisode(index) {
   state.episode = state.record.episodes[index];
-  setPlaying(false);
   const timeline = get("timeline");
   timeline.style.setProperty("--days", state.episode.days.length);
   timeline.replaceChildren(...state.episode.days.map((day, index) => {
@@ -544,8 +573,8 @@ function selectEpisode(index) {
     button.type = "button";
     button.dataset.day = index;
     button.textContent = index + 1;
-    button.className = dailyRain(day) ? "rain" : "";
-    button.title = "Day " + (index + 1) + " · " + dateLabel(day.date) + " · " + seasonForDate(day.date).name;
+    button.className = dayWeather(day);
+    button.title = "Day " + (index + 1) + " · " + dateLabel(day.date) + " · " + seasonForDate(day.date).name + " · " + weatherNames[button.className];
     button.setAttribute("aria-label", button.title);
     button.onclick = () => setDay(index);
     return button;
@@ -570,7 +599,7 @@ function selectRecord(index) {
 }
 
 async function fetchJson(path, fallback) {
-  const response = await fetch(path);
+  const response = await fetch(path, { cache: "no-cache" });
   if (response.status === 404 && fallback !== undefined) return fallback;
   if (!response.ok) throw new Error(path + " returned HTTP " + response.status);
   return response.json();
@@ -619,6 +648,7 @@ async function load() {
     get("comparison").value = comparison;
     state.comparison = state.records[comparison];
     selectRecord(first);
+    setPlaying(true);
     for (const id of ["records", "comparison", "episodes", "play"]) get(id).disabled = false;
     get("load-state").hidden = true;
   } catch (error) {
@@ -736,16 +766,16 @@ function sky(clock, rainy, seconds) {
   ctx.globalAlpha = 1;
 }
 
-function landscape(seconds, rainy) {
+function landscape(seconds, weather) {
   const season = seasonForDate(currentDay()?.date) || seasonPalettes.summer;
-  plane(-30, 5.45, 90, 55.55, season.ground);
-  plane(-35, -21, 95, 26.45, "#5c9ba9");
+  plane(-30, 2.65, 90, 58.35, weather === "snow" ? "#dfe6df" : season.ground);
+  plane(-35, -21, 95, 23.65, "#5c9ba9");
   plane(-35, -22.5, 95, 1.5, season.ground);
   plane(-35, -21, 95, 0.3, "#b5c9b3");
-  plane(-30, 4.9, 90, 0.55, "#86b4b8");
+  plane(-30, 2.1, 90, 0.55, "#86b4b8");
   for (let i = 0; i < 56; i++) {
     const x = (i * 37 % 94) - 33;
-    const y = (i * 79 % 243) / 10 - 20 + 0.16 * Math.sin(seconds + i);
+    const y = (i * 79 % 215) / 10 - 20 + 0.16 * Math.sin(seconds + i);
     plane(x, y, 1.1 + (i % 5) * 0.77, 0.083, i % 3 ? "#75aeb8" : "#a1c7c8", 0.015);
   }
   const [riverX, riverY] = position(3, -9.5);
@@ -754,10 +784,10 @@ function landscape(seconds, rainy) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText("Han River", riverX, riverY);
-  plane(-30, 5.45, 90, 0.48, "#a7ac9e");
-  plane(-30, 5.93, 90, 1.74, "#dfd3b7");
-  plane(-30, 7.35, 90, 0.13, "#f3e9d1", 0.02);
-  plane(28, 7.68, 32, 27.0, season.park);
+  plane(-30, 2.65, 90, 0.48, "#a7ac9e");
+  plane(-30, 3.13, 90, 4.54, "#dfd3b7");
+  plane(-30, 5.65, 90, 0.13, "#f3e9d1", 0.02);
+  plane(28, 7.68, 32, 27.0, weather === "snow" ? "#e8ede6" : season.park);
   plane(27.5, 7.64, 22.0, 1.16, "#c7b991");
   plane(32, 8.75, 1.05, 14.45, "#c7b991");
   plane(-25, 26, 85, 11.5, "#7d8d8a");
@@ -766,7 +796,7 @@ function landscape(seconds, rainy) {
   plane(2.2, 8.1, 4.6, 52.9, "#859397");
   plane(1.30, 7.68, 1.06, 53.32, "#d4cdb6", 0.02);
   plane(6.8, 7.68, 1.12, 53.32, "#d4cdb6", 0.02);
-  plane(25.3, 4.2, 2, 21.7, "#d1c7aa");
+  plane(25.3, 5.78, 2, 20.12, "#d1c7aa");
   plane(7.92, 7.9, 17.4, 17.55, "#c5c4a7");
   plane(8.2, 22.65, 17.2, 2.95, "#e2d5bb", 0.045);
   plane(16.1, 22.6, 2.25, 3.6, "#ede1c8", 0.05);
@@ -783,7 +813,7 @@ function landscape(seconds, rainy) {
   for (let i = 0; i < 5; i++) {
     plane(2.45 + i * 0.85, 22.6, 0.39, 2.1, "#e1e0c9", 0.036);
   }
-  if (rainy) {
+  if (weather === "rain") {
     for (const [x, y, w, d] of [[10, 24.1, 1.7, 0.72], [21, 24, 2, 0.54], [3.25, 13, 0.8, 1.4], [23.4, 30.4, 1.9, 0.68], [26.9, 17.8, 0.5, 1.65]]) {
       plane(x, y, w, d, "#a4b6b6", 0.055);
       plane(x + 0.15, y + 0.12, w * 0.54, 0.055, "#c7d0cb", 0.06);
@@ -971,7 +1001,7 @@ function pathPoint(points, fraction) {
 const mainEntrance = [17.2, 23.45];
 const approaches = {
   office: [[8.1, 15.9], [8.0, 23.5], [14.7, 24.5], mainEntrance],
-  resident: [[15.9, 36.1], [17.0, 29.6], [17.2, 25.4], mainEntrance],
+  resident: [[28.0, 25.65], [21.0, 25.65], [17.2, 25.4], mainEntrance],
   leisure: [[30.7, 7.02], [26.4, 8.3], [26.5, 19.1], [24.9, 24.1], mainEntrance],
 };
 // Visual assumptions: replay files give visitors by day. Arrival times, seating,
@@ -987,13 +1017,18 @@ const centerAisleX = 17.18;
 const eastAisleX = 20.55;
 const westAisleX = 11.95;
 const deckAisleY = 8.98;
-const visitSpan = 0.42;
-const openingHeadStart = 0.67;
-const serviceStart = 0.20;
-const serviceEnd = 0.29;
-const sitDown = 0.46;
-const standUp = 0.78;
-const visitorPlans = new WeakMap();
+const maxVisitSpan = 0.68;
+const serviceStart = 0.12;
+const serviceEnd = 0.17;
+const sitDown = 0.30;
+const standUp = 0.85;
+let plannedDay;
+let visitorPlans = [];
+let lastSaleCount = -1;
+// Transaction assumptions shared with the store-wide replay export.
+const orderPrice = 8000;
+const couponDiscount = 1200;
+const ingredientCost = 3200;
 const outfit = {
   office: ["#325f69", "#3a586e", "#8badb8", "#b09483", "#5e7784", "#b9beb2"],
   resident: ["#849677", "#9b7061", "#798f9f", "#9e8d61", "#977e8e", "#567f79"],
@@ -1050,12 +1085,18 @@ function person(x, y, z, persona, visitor, rainy, step, phase, seatedDirection =
 }
 
 function makeVisitorPlans(day) {
-  const firstArrival = day.visitors.length > 1 ? -visitSpan * openingHeadStart : 0;
-  const lastArrival = 1 - visitSpan;
-  return day.visitors.map((visitor, index) => {
-    const persona = state.personas.get(String(visitor.customer_id));
+  const profiles = Array.from(state.personas.values());
+  const visitSpan = Math.min(maxVisitSpan, cafeTables.length * 2 / day.sales);
+  let recordedIndex = 0;
+  return Array.from({ length: day.sales }, (_, index) => {
+    // Spread recorded purchases throughout the day among the full-price walk-ins.
+    const recordedDue = Math.floor((index + 1) * day.visitors.length / day.sales);
+    const visitor = recordedDue > recordedIndex
+      ? day.visitors[recordedIndex++]
+      : { redeemed_coupon: false };
+    const persona = state.personas.get(String(visitor.customer_id)) || profiles[index % profiles.length];
     const approach = approaches[persona?.style] || approaches.resident;
-    const start = firstArrival + (lastArrival - firstArrival) * index / Math.max(1, day.visitors.length - 1);
+    const start = (1 - visitSpan) * index / Math.max(1, day.sales - 1);
     const counter = [11 + index % 4 * 1.14, serviceAisleY];
     const entranceAisle = [centerAisleX, serviceAisleY];
     const inbound = [...approach, entranceAisle, counter];
@@ -1077,16 +1118,26 @@ function makeVisitorPlans(day) {
     } else {
       leave.push(entranceAisle, ...approach.slice().reverse());
     }
-    return { visitor, persona, start, inbound, toSeat, seat, leave, direction: farChair ? 1 : -1 };
+    return { visitor, persona, start, visitSpan, inbound, toSeat, seat, leave, direction: farChair ? 1 : -1 };
   });
 }
 
 function visitorsForFrame(day, rainy, objects) {
   if (!day) return;
-  if (!visitorPlans.has(day)) visitorPlans.set(day, makeVisitorPlans(day));
+  if (plannedDay !== day) {
+    visitorPlans = makeVisitorPlans(day);
+    plannedDay = day;
+    lastSaleCount = -1;
+  }
   const fraction = progress();
-  for (const plan of visitorPlans.get(day)) {
-    const phase = (fraction - plan.start) / visitSpan;
+  let sales = 0;
+  let coupons = 0;
+  for (const plan of visitorPlans) {
+    const phase = (fraction - plan.start) / plan.visitSpan;
+    if (phase >= serviceStart) {
+      sales++;
+      if (plan.visitor.redeemed_coupon) coupons++;
+    }
     if (phase < 0 || phase >= 1) continue;
     let point;
     const seated = phase >= sitDown && phase < standUp;
@@ -1099,6 +1150,13 @@ function visitorsForFrame(day, rainy, objects) {
     const z = x > 8.65 && x < 24.75 && y > 6.1 && y < 23.08 ? 0.24 : 0.02;
     objects.push({ depth: x + y, draw: () => person(x, y, z, plan.persona, plan.visitor,
       rainy, phase * 23, phase, seated ? plan.direction : 0) });
+  }
+  if (sales !== lastSaleCount) {
+    const revenue = sales * orderPrice - coupons * couponDiscount;
+    text("live-sales", numbers.format(sales));
+    text("live-revenue", money(revenue));
+    text("live-profit", money(revenue - sales * ingredientCost));
+    lastSaleCount = sales;
   }
 }
 
@@ -1132,6 +1190,83 @@ function drawLabels() {
   }
 }
 
+function car(x, y, paint, direction) {
+  box(x, y, 2.8, 1.2, 0.55, paint, 0.21);
+  box(x + 0.64, y + 0.1, 1.51, 1, 0.46, "#64818a", 0.76);
+  plane(x + 0.64, y + 0.1, 1.51, 1, paint, 1.23);
+  for (const dx of [0.43, 2.03]) box(x + dx, y + 1.13, 0.45, 0.14, 0.43, "#394145", 0.04);
+  box(x + (direction > 0 ? 2.6 : 0.03), y + 1.15, 0.18, 0.08, 0.14, "#ffe1a0", 0.52);
+}
+
+// Assumed parking layout beside the park path, opening onto the main street.
+const parking = { x: 33.7, y: 17.5, stall: 3.7, aisle: 4.1, pitch: 1.95, rows: 4 };
+const parkedSpaces = [[0, 0, 1], [0, 2, 0], [0, 3, 2], [1, 1, 3], [1, 3, 4]];
+
+function parkingLot(weather, add) {
+  const { x, y, stall, aisle, pitch, rows } = parking;
+  const width = stall * 2 + aisle;
+  const depth = pitch * rows;
+  const asphalt = weather === "rain" ? "#687877" : "#87908b";
+  plane(x, y, width, depth, asphalt, 0.025);
+  plane(x + stall, y + depth, aisle, 26.6 - y - depth, asphalt, 0.026);
+  for (const side of [0, 1]) {
+    const bayX = x + side * (stall + aisle);
+    plane(bayX + side * (stall - 0.09), y, 0.09, depth, "#e7e2ca", 0.04);
+    for (let row = 0; row <= rows; row++) {
+      plane(bayX, y + row * pitch, stall, 0.08, "#e7e2ca", 0.04);
+    }
+  }
+  for (const [side, row, color] of parkedSpaces) {
+    const cx = x + side * (stall + aisle) + 0.45;
+    const cy = y + row * pitch + 0.34;
+    add(cx + cy + 1.9, () => car(cx, cy, carColors[color], side ? 1 : -1));
+  }
+}
+
+// The promenade runs past the terrace in both directions. Street sidewalks end at crossings.
+const sidewalkRoutes = [
+  { from: -29, to: 59, y: 3.64, direction: 1 },
+  { from: -29, to: 59, y: 4.72, direction: -1 },
+  { from: 8.6, to: 36.5, y: 25.65 },
+  { from: 8.6, to: 57, y: 36.15 },
+  { from: -23, to: 1.2, y: 25.65 },
+  { from: 42.6, to: 57, y: 25.65 },
+  { from: -23, to: 1.2, y: 36.15 },
+];
+
+function streetTraffic(seconds, rainy, add) {
+  const { start, length, carsPerLane, pedestrians } = streetScene;
+  for (const direction of [-1, 1]) {
+    const y = direction > 0 ? 33 : 28.2;
+    for (let i = 0; i < carsPerLane; i++) {
+      const offset = (seconds * 2.9 + length * i / carsPerLane) % length;
+      const x = start + (direction > 0 ? offset : length - offset);
+      const paint = carColors[(i + direction + 1) % carColors.length];
+      add(x + y + 1.9, () => car(x, y, paint, direction));
+    }
+  }
+  for (let i = 0; i < pedestrians; i++) {
+    const route = sidewalkRoutes[i % sidewalkRoutes.length];
+    const y = route.direction ? route.y : route.y + (Math.floor(i / sidewalkRoutes.length) % 2) * 0.27;
+    const span = route.to - route.from;
+    const offset = (seconds * (0.53 + i % 4 * 0.07) + i * 11.3) % (2 * span);
+    const x = route.direction
+      ? (route.direction > 0 ? route.from + offset % span : route.to - offset % span)
+      : route.to - Math.abs(span - offset);
+    add(x + y, () => person(x, y, 0.05, { appearance: i + 1, style: route.y < 7 ? "leisure" : "office" },
+      null, rainy, seconds, 0));
+  }
+}
+
+function snowflakes(seconds) {
+  for (let i = 0; i < streetScene.flakes; i++) {
+    const drift = 12 * Math.sin(seconds * 0.8 + i);
+    const x = (i * 217.3 + seconds * 8 + drift + view.width) % view.width;
+    const y = (i * 79.1 + seconds * (23 + i % 17)) % view.height;
+    circle(x, y, 1 + (i % 3) * 0.6, "rgba(255,255,255,0.84)");
+  }
+}
+
 function rainStreaks(seconds) {
   const { width, height } = view;
   ctx.strokeStyle = "rgba(218, 239, 243, 0.41)";
@@ -1149,11 +1284,12 @@ function rainStreaks(seconds) {
 function draw(seconds) {
   const day = currentDay();
   const clock = state.project ? clockMinutes() : 600;
-  const rainy = dailyRain(day);
+  const weather = dayWeather(day);
+  const rainy = weather === "rain";
   const dark = nightLevel(clock);
-  sky(clock, rainy, seconds);
+  sky(clock, weather !== "dry", seconds);
   sceneBrightness = Math.round((1 - dark * 0.37) * 24) / 24;
-  landscape(seconds, rainy);
+  landscape(seconds, weather);
   const objects = [];
   const add = (depth, draw) => objects.push({ depth, draw });
   for (const [x, y, width, depth, height, wall, roof, kind] of [
@@ -1162,7 +1298,7 @@ function draw(seconds) {
   ]) {
     add(x + y + 1, () => tower(x, y, width, depth, height, wall, roof, kind, dark));
   }
-  const treeSites = [[-9, 8.3], [-1, 21], [0, 26], [33, 9.5], [31.1, 13], [29.3, 17], [35, 16], [38, 12], [31.4, 21], [0, 39], [8, 38.9], [13, 38.5], [22, 39], [27, 38], [35, 34], [-4, 38]];
+  const treeSites = [[-9, 8.3], [-1, 21], [0, 26], [33, 9.5], [31.1, 13], [29.3, 17], [35, 16], [38, 12], [31.4, 21], [0, 39], [8, 38.9], [13, 38.5], [22, 39], [27, 38], [-4, 38]];
   for (const [i, [x, y]] of treeSites.entries()) add(x + y, () => tree(x, y, 0.77 + i % 4 * 0.16, i));
   const lamps = [[7.7, 7.3], [7.7, 16.9], [8.1, 24.8], [24.5, 25.1], [21.1, 36.7], [6.9, 37.1], [28.3, 11.9]];
   for (const [x, y] of lamps) add(x + y, () => lamp(x, y, dark > 0.4));
@@ -1180,12 +1316,15 @@ function draw(seconds) {
   }
   add(42.1, () => storeFront(dark));
   bubbles.length = 0;
+  parkingLot(weather, add);
+  streetTraffic(state.streetSeconds, rainy, add);
   visitorsForFrame(day, rainy, objects);
   objects.sort((a, b) => a.depth - b.depth);
   for (const object of objects) object.draw();
   sceneBrightness = 1;
 
   if (rainy) rainStreaks(seconds);
+  if (weather === "snow") snowflakes(seconds);
   drawLabels();
 }
 
@@ -1216,9 +1355,12 @@ function frame(now) {
   if (state.playing) {
     const duration = 60 * (state.project.closing_hour - state.project.opening_hour);
     const previousMinute = Math.floor(state.minute);
-    const nextMinute = state.minute + delta * Number(get("speed").value);
+    const advance = delta * Number(get("speed").value);
+    const nextMinute = state.minute + advance;
+    const hasNextDay = state.day + 1 < state.episode.days.length;
+    state.streetSeconds += hasNextDay ? advance : Math.min(advance, duration - state.minute);
     if (nextMinute >= duration) {
-      if (state.day + 1 < state.episode.days.length) {
+      if (hasNextDay) {
         setDay(state.day + 1);
         state.minute = nextMinute - duration;
       } else {
