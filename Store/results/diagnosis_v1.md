@@ -1,0 +1,27 @@
+# PPO v1 diagnosis · Yeouido Riverside Café
+
+PPO earned **₩150,900 more per 30-day window** than selective weekly outreach, the café’s own rule. The cost was **70–81 opt-outs per 100 customers** in every window. Weekly outreach earned the highest mean profit among the rules that kept opt-outs within the existing 5% limit. [Section 1 of the project specification](../project_spec.md#1-store-definition) · [Five-panel diagnosis](diagnosis_v1.png)
+
+## Five questions
+
+| Question | Answer | Evidence |
+| --- | --- | --- |
+| 1. Did the learning curve rise, then flatten? | **No.** | Mean total reward per customer episode was **2.799 → 2.921 → 2.872 → 2.936** points across successive quarters of training. The fitted slope was **+0.118** points per 1,000 episodes in the first half and **+0.144** in the second. The final quarter’s 50-episode mean ranged from **2.315 to 3.610**. The small overall gain had no clear plateau. |
+| 2. Did PPO beat the test rules on the Section 1 success metric? | **No** on the full objective. **Yes** on profit alone. | Mean 30-day café profit was **₩1,406,000** for PPO, **₩1,382,800** for random outreach, **₩1,377,000** for daily coupons, **₩1,255,100** for selective weekly outreach and **₩1,184,800** for no outreach. PPO beat the weekly rule on profit in **12/12** windows, averaging **12.0%** more. Only weekly outreach and no outreach met the opt-out limit throughout evaluation. |
+| 3. Did a secondary metric cross its limit? | **Yes.** | Section 1 allows **at most 5 of the 100 starting customers** to opt out per window. PPO exceeded that limit in **12/12** windows, averaging **75.8%** and peaking at **81%**, or **76 percentage points** over the cap. Weekly outreach had **0%** in every window. |
+| 4. Was behavior one-sided? | **Yes.** | PPO sent outreach on **all 18,421** eligible weekday decisions and chose no outreach on **all 7,102** eligible weekend decisions. Across all **36,000** customer-days it executed **17,579** no-outreach actions, **15,033** messages and **3,388** coupons. Of the no-outreach actions, **10,477** occurred after opt-out, when outreach was blocked. Messages made up **58.9%** of all eligible decisions. |
+| 5. Did actions change with weather, day of week and accumulated fatigue? | **Yes** for day type and fatigue. **No** for a direct response to rain. | Among eligible customers, the mean action code was **1.184** on weekdays and **0.000** on weekends. It was **0.774**, **0.713** and **1.007** at starting fatigue **0–29**, **30–59** and **60–100**. All **3,388** coupons went to the highest band. The mean was **0.867** below 5 mm of rain and **0.795** at 5 mm or more. Rain was unavailable at decision time. Across **535** distinct observed states that occurred in both weather groups, **zero** changed action between groups. |
+
+The training curve contains **2,013 completed episodes**, each covering one customer for 30 days. Episode total reward was recorded. Multiplying it by **₩4,800** recovers that customer’s contribution profit exactly, so the two learning curves have the same shape. Whole-café profit was measured for the final policy on **12 matched 30-day windows** with 100 customers each. The action code in question 5 is **0** for no outreach, **1** for a menu message and **2** for a coupon. The policy observes weekend and holiday flags. The weekday labels in the figure come from the logged dates. [Training curve](learning_curve_v1.csv) · [Reward formula](../reward.py) · [Evaluation summary](summary_v1.md) · [Rule validation](validation.md)
+
+## Three scenes from the action logs
+
+The first two dates had the largest café-wide daily profit deficit and surplus against weekly outreach. Each target is the lowest customer ID tied for the largest individual difference in that direction on that date. The third scene is the earliest of **24** customer-days when both policies made a sale, PPO earned a smaller margin, and only PPO lost the customer’s outreach permission.
+
+| Scene | Date and target | State before PPO acted | Executed action and profit |
+| --- | --- | --- | --- |
+| Largest daily deficit, **−₩33,600** | Sat 2025-05-31 · customer **6** | Opted in, fatigue **0/100**, price sensitivity **0.40**, **30** days left, **0.0 mm** rain, ordinary weekend. | PPO chose **no outreach** and earned **₩0**. The weekly rule sent a **message** and earned **₩4,800**. Across the café, PPO earned **₩57,600** and weekly earned **₩91,200**. |
+| Largest daily surplus, **+₩38,400** | Mon 2025-06-09 · customer **24** | Opted in, fatigue **34/100**, price sensitivity **0.35**, **21** days left, **0.2 mm** rain, ordinary weekday. | PPO sent a **message** and earned **₩4,800**. The weekly rule chose **no outreach** and earned **₩0**. Across the café, PPO earned **₩52,800** and weekly earned **₩14,400**. |
+| Discounted sale followed by opt-out | Wed 2025-01-22 · customer **37** | Opted in, fatigue **100/100**, price sensitivity **0.40**, **9** days left, **0.0 mm** rain, ordinary weekday. Under weekly outreach this customer’s fatigue was **0/100**. | PPO sent a **coupon**. The customer redeemed it and opted out. The sale earned the café **₩3,600**. The weekly rule sent a **message**, earned **₩4,800** and retained permission. PPO still received **+0.75** reward points for that sale. |
+
+Customer comparisons use the same dates, targets and random seeds. Each policy accumulated its own contact history before the recorded action. [PPO log](logs/ppo_v1.csv) · [Selective weekly outreach log](logs/selective_outreach.csv)

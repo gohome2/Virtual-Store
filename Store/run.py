@@ -17,19 +17,19 @@ from tempfile import TemporaryDirectory
 PROJECT_DIR = Path(__file__).resolve().parent
 RESULTS_DIR = PROJECT_DIR / "results"
 HISTORY_FIELDS = ("date", "run_type", "success_metric", "note")
-ASSUMPTION_FILES = ("config.py", "env.py", "reward.py")
+ASSUMPTION_FILES = ("config.py", "env.py", "reward.py", "reward_v1.py", "reward_v2.py")
 BASELINE_LOGS = (
     "logs/do_nothing.csv",
     "logs/always_coupon.csv",
     "logs/random_outreach.csv",
     "logs/selective_outreach.csv",
 )
-V1_EVALUATION_FILES = ("summary_v1.md", "logs/ppo_v1.csv")
-V1_TRAINING_FILES = (
-    "learning_curve_v1.csv",
-    "learning_curve_v1.png",
-    "experience_sample_v1.csv",
-    "models/v1.zip",
+V2_EVALUATION_FILES = ("summary_v2.md", "logs/ppo_v2.csv")
+V2_TRAINING_FILES = (
+    "learning_curve_v2.csv",
+    "learning_curve_v2.png",
+    "experience_sample_v2.csv",
+    "models/v2.zip",
 )
 
 
@@ -56,30 +56,30 @@ TASKS = {
     ),
     "2": Task(
         "trial",
-        "Run a short PPO trial",
+        "Run a short PPO v2 trial",
         (("train.py", "--trial"),),
         (),
         "trial.txt",
         "",
-        "Trial timings and commands are in trial.txt",
+        "PPO v2 trial timings and commands are in trial.txt",
     ),
     "3": Task(
         "training",
-        "Train and evaluate the initial PPO policy",
-        (("train.py",), ("replay.py",)),
-        (*V1_EVALUATION_FILES, *V1_TRAINING_FILES),
-        "summary_v1.md",
-        "PPO",
-        "Initial PPO training followed by held-out evaluation",
+        "Train and evaluate the PPO v2 policy",
+        (("train.py",), ("replay.py", "--v2")),
+        (*V2_EVALUATION_FILES, *V2_TRAINING_FILES),
+        "summary_v2.md",
+        "PPO v2",
+        "PPO v2 training followed by held-out evaluation",
     ),
     "4": Task(
         "evaluation",
-        "Evaluate the saved PPO v1 policy",
-        (("train.py", "--evaluate-only"), ("replay.py",)),
-        V1_EVALUATION_FILES,
-        "summary_v1.md",
-        "PPO",
-        "Saved PPO policy on the fixed evaluation windows",
+        "Evaluate the saved PPO v2 policy",
+        (("train.py", "--evaluate-only"), ("replay.py", "--v2")),
+        V2_EVALUATION_FILES,
+        "summary_v2.md",
+        "PPO v2",
+        "Saved PPO v2 policy on the fixed evaluation windows",
     ),
 }
 
@@ -98,8 +98,7 @@ def _run_commands(task, log_path, started):
 def _snapshot_files(task, snapshot):
     for name in ASSUMPTION_FILES:
         source = PROJECT_DIR / name
-        if name != "reward.py" or source.is_file():
-            shutil.copy2(source, snapshot / name)
+        shutil.copy2(source, snapshot / name)
     for name in task.files:
         destination = snapshot / name
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -124,12 +123,13 @@ def _summary_metric(summary_path, policy):
         elif len(cells) == len(header):
             rows.append(cells)
 
-    if not rows:
+    row = next((cells for cells in rows if cells[0].casefold() == policy.casefold()), None)
+    if row is None:
         return f"See {summary_path.name}"
-    row = next((cells for cells in rows if policy.casefold() in cells[0].casefold()), rows[0])
     metrics = [
         f"{label} {value}" for label, value in zip(header, row, strict=True)
-        if "profit" in label.casefold() or ("worst" in label.casefold() and "opt" in label.casefold())
+        if ("profit" in label.casefold() and "krw" in label.casefold())
+        or ("worst" in label.casefold() and "opt" in label.casefold())
     ]
     return " | ".join((row[0], *metrics))
 
@@ -157,7 +157,7 @@ def _stage_history(staged, history, row):
 def run_task(task):
     runs_dir = RESULTS_DIR / "runs"
     runs_dir.mkdir(parents=True, exist_ok=True)
-    history = RESULTS_DIR / "run_history.csv"
+    history = RESULTS_DIR / "run_events.csv"
     with (RESULTS_DIR / ".run.lock").open("a", encoding="utf-8") as lock:
         flock(lock, LOCK_EX)
         started = datetime.now().astimezone()

@@ -1,5 +1,3 @@
-date,run_type,success_metric,note
-2026-11-16T15:30:41+09:00,trial,"PPO on CPU ran 2,048 steps in 0.52 s (0.25 ms per step).",Trial timings and commands are in trial.txt
-2026-11-16T15:31:23+09:00,validation,"Do nothing | Mean 30-day profit (KRW) 1,184,800 | Worst opt-outs 0.0%",Baseline validation on the fixed evaluation windows
-2026-11-16T15:31:27+09:00,validation,"Do nothing | Mean 30-day profit (KRW) 1,184,800 | Worst opt-outs 0.0%",Baseline validation on the fixed evaluation windows
-2026-11-16T16:34:19+09:00,training,"PPO v1 | Mean 30-day profit (KRW) 1,406,000 | Worst opt-outs 81.0%",Initial PPO training followed by held-out evaluation
+version,mean_profit_krw,mean_opt_out_share,worst_opt_out_share,windows_within_limit,evaluation_windows,decision
+v1,1406000,75.8%,81.0%,0,12,Fallback; exceeds the 5% opt-out limit
+v2,1356000,3.4%,41.0%,11,12,Reverted; exceeds the 5% opt-out limit

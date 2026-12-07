@@ -18,7 +18,7 @@
   }
   * { box-sizing: border-box; }
   body { margin: 0; min-width: 300px; background: #dceceb; }
-  canvas { display: block; position: fixed; width: 100%; height: 100%; }
+  #scene { display: block; position: fixed; width: 100%; height: 100%; }
   .card {
     position: fixed;
     z-index: 1;
@@ -34,7 +34,7 @@
   .status-weather { margin-top: 11px; padding-top: 9px; border-top: 1px solid var(--border); font-size: 11px; }
   #clock { font-variant-numeric: tabular-nums; font-weight: 750; font-size: 17px; }
   .project { top: 138px; left: 20px; width: 274px; }
-  .results { top: 20px; right: 20px; width: 294px; }
+  .results { top: 20px; right: 20px; width: 328px; max-height: calc(100svh - 156px); overflow: auto; }
   details summary { list-style: none; cursor: pointer; padding: 12px 16px; font-weight: 750; }
   details summary::-webkit-details-marker { display: none; }
   details summary::after { content: '⌄'; float: right; margin-left: 6px; color: var(--muted); }
@@ -55,8 +55,10 @@
   .project-grid dd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .record-line { margin: 0; border-top: 1px solid var(--border); padding: 9px 16px; color: var(--muted); font-size: 11px; }
   .result-body { padding: 12px 16px 13px; }
-  .selectors { display: grid; grid-template-columns: 1.15fr 1fr; gap: 8px; }
+  .selectors { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 8px; }
   .selectors label { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--muted); font-size: 11px; font-weight: 650; }
+  .selectors .episode-select { grid-column: 1 / -1; flex-direction: row; align-items: center; }
+  .episode-select select { flex: 1; margin-left: 5px; }
   select, button {
     min-width: 0;
     border: 1px solid var(--border);
@@ -71,7 +73,23 @@
   button:not(:disabled):hover, select:hover { border-color: #619587; }
   :focus-visible { outline: 2px solid #237e6b; outline-offset: 2px; }
   .metrics-title { margin: 12px 0 4px; color: var(--muted); font-size: 11px; font-weight: 700; }
-  .total-value { margin: 0; color: var(--accent); font-size: clamp(23px, 2.5vw, 31px); font-weight: 800; letter-spacing: -.065em; }
+  .metrics { width: 100%; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
+  .metrics th, .metrics td { padding: 2px 0 2px 5px; text-align: right; }
+  .metrics th:first-child { padding-left: 0; text-align: left; }
+  .metrics tbody th { font-weight: 500; }
+  .metrics thead th { color: var(--muted); font-size: 10px; }
+  .profit-row td { font-size: 14px; font-weight: 750; letter-spacing: -.035em; }
+  .replay-ink { color: #14554a; }
+  .compare-ink { color: #924d2b; }
+  .series-mark { display: inline-block; width: 11px; border-top: 2px solid; vertical-align: middle; margin-right: 3px; }
+  .compare-ink .series-mark { border-top-style: dashed; }
+  .chart-controls { display: flex; gap: 2px; margin-top: 12px; border-bottom: 1px solid var(--border); }
+  .chart-controls button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; padding: 5px 7px; font-size: 11px; color: var(--muted); }
+  .chart-controls button[aria-pressed="true"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 700; }
+  figure { margin: 7px 0 0; }
+  figcaption { font-size: 11px; font-weight: 700; color: var(--accent); }
+  #result-chart { display: block; width: 100%; height: 94px; }
+  #chart-detail { margin: 0; color: var(--muted); font-size: 10px; }
   .totals { padding: 5px 0 0; }
   .totals > div { grid-template-columns: 1fr auto; min-height: 19px; }
   .totals dd { font-variant-numeric: tabular-nums; }
@@ -95,10 +113,12 @@
   #timeline button[aria-current="date"] { background: #14554a; color: white; font-weight: 750; }
   .load-state { left: 50%; top: 50%; translate: -50% -50%; max-width: calc(100% - 36px); width: 400px; padding: 15px 18px; text-align: center; }
   .load-state code { overflow-wrap: anywhere; font-size: 12px; }
+  .sources { margin: 5px 0 0; font-size: 10px; line-height: 1.3; color: var(--muted); text-align: center; }
+  .sources a { color: inherit; }
   [hidden] { display: none !important; }
   @media (max-width: 1030px) {
     .status, .project { left: 12px; width: 235px; }
-    .results { right: 12px; width: 251px; }
+    .results { right: 12px; width: 284px; }
   }
   @media (max-width: 720px) {
     .status { top: 10px; width: 232px; padding: 11px 13px; }
@@ -106,7 +126,7 @@
     .project-grid, .record-line { padding: 7px 12px; }
     .project-grid > div { min-height: 18px; }
     .project summary, .results summary { padding: 9px 12px; }
-    .results { top: auto; bottom: 108px; max-height: min(38svh, 435px); overflow: auto; }
+    .results { top: auto; bottom: 115px; max-height: min(38svh, 435px); }
     .playback { bottom: 9px; width: calc(100% - 20px); padding: 7px 8px 8px; }
     #timeline { gap: 2px; margin-top: 6px; }
     #timeline button { height: 16px; font-size: 0; }
@@ -143,13 +163,32 @@
   <summary>Replay results</summary>
   <div class="result-body">
     <div class="selectors">
-      <label>Record<select id="records" disabled></select></label>
-      <label>Episode<select id="episodes" disabled></select></label>
+      <label>Replay record<select id="records" disabled></select></label>
+      <label>Compare with<select id="comparison" disabled></select></label>
+      <label class="episode-select">Episode<select id="episodes" disabled></select></label>
     </div>
-    <p class="metrics-title">Average contribution profit</p>
-    <p class="total-value" id="overall-profit">—</p>
-    <p class="result-context" id="overall-context">Across evaluation episodes</p>
+    <p class="metrics-title" id="overall-context">Evaluation windows</p>
+    <table class="metrics" aria-labelledby="overall-context">
+      <thead><tr><th scope="col">Per window</th><th scope="col"><span class="replay-ink"><i class="series-mark"></i>Replay</span></th><th scope="col"><span class="compare-ink"><i class="series-mark"></i>Compare</span></th></tr></thead>
+      <tbody>
+        <tr class="profit-row"><th scope="row">Mean profit</th><td id="overall-profit" class="replay-ink">—</td><td id="comparison-profit" class="compare-ink">—</td></tr>
+        <tr><th scope="row">Mean opt-outs</th><td id="overall-opt-outs">—</td><td id="comparison-opt-outs">—</td></tr>
+        <tr><th scope="row">Worst opt-outs</th><td id="overall-worst">—</td><td id="comparison-worst">—</td></tr>
+        <tr><th scope="row">Mean visits</th><td id="overall-visits">—</td><td id="comparison-visits">—</td></tr>
+        <tr><th scope="row">Mean redemptions</th><td id="overall-coupons">—</td><td id="comparison-coupons">—</td></tr>
+      </tbody>
+    </table>
     <p class="reference" id="reference" hidden></p>
+    <div class="chart-controls" role="group" aria-label="Replay chart">
+      <button type="button" data-chart="profit" aria-pressed="true">Profit</button>
+      <button type="button" data-chart="reward" aria-pressed="false">Daily reward</button>
+      <button type="button" data-chart="training" aria-pressed="false">Training</button>
+    </div>
+    <figure>
+      <figcaption id="chart-title">Cumulative contribution profit · KRW</figcaption>
+      <canvas id="result-chart" role="img" aria-labelledby="chart-title" aria-describedby="chart-detail"></canvas>
+      <p id="chart-detail"></p>
+    </figure>
     <p class="metrics-title">This episode through the selected day</p>
     <dl class="totals">
       <div><dt>Contribution profit</dt><dd id="episode-profit">—</dd></div>
@@ -178,6 +217,7 @@
     <div class="date-key" aria-label="Date legend"><span class="key">Dry day</span><span class="key rain">Rainy day</span></div>
   </div>
   <div id="timeline" aria-label="Jump to day"></div>
+  <p class="sources">Rainfall · <a href="https://open-meteo.com/en/docs/historical-weather-api">Open-Meteo ERA5</a> · Personas adapted from <a href="https://huggingface.co/datasets/nvidia/Nemotron-Personas-Korea">NVIDIA Nemotron-Personas-Korea</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · Holidays · <a href="https://holidays.readthedocs.io/">Python Holidays</a></p>
 </section>
 <div class="card load-state" id="load-state" role="status">Loading replay data…</div>
 <script>
@@ -189,12 +229,19 @@ const ctx = canvas.getContext("2d");
 const projectCard = document.querySelector(".project");
 const currency = new Intl.NumberFormat("en-KR", { style: "currency", currency: "KRW", maximumFractionDigits: 0 });
 const numbers = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
+const axisNumbers = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 2 });
+const chartButtons = Array.from(document.querySelectorAll("[data-chart]"));
+const replayColor = "#14554a";
+const comparisonColor = "#924d2b";
 const dateFormat = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", weekday: "short", timeZone: "UTC" });
 const state = {
   project: null,
   records: [],
   personas: new Map(),
   record: null,
+  comparison: null,
+  curves: {},
+  chart: "profit",
   episode: null,
   day: 0,
   minute: 0,
@@ -276,22 +323,147 @@ function totals(days) {
 
 function average(record) {
   const sums = record.episodes.map((episode) => totals(episode.days));
-  return Object.fromEntries(["profit", "optOuts", "visits", "coupons"].map((key) => [
+  const result = Object.fromEntries(["profit", "optOuts", "visits", "coupons"].map((key) => [
     key, sums.reduce((sum, item) => sum + item[key], 0) / sums.length,
   ]));
+  result.worst = Math.max(...sums.map((item) => item.optOuts));
+  return result;
 }
 
 function percent(optOuts) {
   return state.personas.size ? numbers.format(100 * optOuts / state.personas.size) + "%" : "—";
 }
 
+function matchedEpisode() {
+  const replay = state.episode;
+  return state.comparison.episodes.find((other) =>
+    other.start_date === replay.start_date && other.seed === replay.seed &&
+    other.days.length === replay.days.length &&
+    other.days.every((day, i) => day.date === replay.days[i].date));
+}
+
+function cumulativeProfit(episode) {
+  let profit = 0;
+  return episode.days.map((day, i) => [i + 1, profit += day.profit_krw]);
+}
+
+function plotSeries(lines, selectedDay) {
+  const chart = get("result-chart");
+  const width = chart.clientWidth, height = chart.clientHeight;
+  if (!width || !height) return;
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  chart.width = Math.round(width * ratio);
+  chart.height = Math.round(height * ratio);
+  const pen = chart.getContext("2d");
+  pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+  const points = lines.flatMap((line) => line.points);
+  if (!points.length) return;
+  const xMin = Math.min(...points.map(([x]) => x)), xMax = Math.max(...points.map(([x]) => x));
+  const yMin = Math.min(0, ...points.map(([, y]) => y));
+  let yMax = Math.max(0, ...points.map(([, y]) => y));
+  if (yMax === yMin) yMax = yMin + 1;
+  const left = 41, right = width - 5, top = 8, bottom = height - 17;
+  const xPixel = (value) => left + (right - left) * (value - xMin) / (xMax - xMin || 1);
+  const yPixel = (value) => bottom - (bottom - top) * (value - yMin) / (yMax - yMin);
+  pen.font = "10px system-ui, sans-serif";
+  pen.fillStyle = "#536c67";
+  pen.textAlign = "right";
+  for (const value of [yMin, (yMin + yMax) / 2, yMax]) {
+    const y = yPixel(value);
+    pen.fillText(axisNumbers.format(value), left - 5, y + 3);
+    pen.strokeStyle = "#dce5df";
+    pen.beginPath(); pen.moveTo(left, y); pen.lineTo(right, y); pen.stroke();
+  }
+  pen.textAlign = "left";
+  pen.fillText((selectedDay == null ? "Step " : "Day ") + numbers.format(xMin), left, height - 2);
+  pen.textAlign = "right";
+  pen.fillText(numbers.format(xMax), right, height - 2);
+  if (selectedDay != null) {
+    const x = xPixel(selectedDay);
+    pen.strokeStyle = "#849992";
+    pen.beginPath(); pen.moveTo(x, top); pen.lineTo(x, bottom); pen.stroke();
+  }
+  for (const line of lines) {
+    pen.strokeStyle = line.color;
+    pen.lineWidth = 2;
+    pen.setLineDash(line.dashed ? [5, 3] : []);
+    pen.beginPath();
+    line.points.forEach(([x, y], i) => {
+      if (i === 0) pen.moveTo(xPixel(x), yPixel(y));
+      else pen.lineTo(xPixel(x), yPixel(y));
+    });
+    pen.stroke();
+    const marker = selectedDay == null ? line.points.at(-1) : line.points[selectedDay - 1];
+    if (marker) {
+      pen.fillStyle = line.color;
+      pen.beginPath(); pen.arc(xPixel(marker[0]), yPixel(marker[1]), 2.5, 0, Math.PI * 2); pen.fill();
+    }
+  }
+}
+
+function updateChart() {
+  if (!state.episode) return;
+  const trained = /^ppo_v\d+$/.test(state.record.key);
+  if (!trained && state.chart === "training") state.chart = "profit";
+  for (const button of chartButtons) {
+    button.hidden = button.dataset.chart === "training" && !trained;
+    button.setAttribute("aria-pressed", button.dataset.chart === state.chart ? "true" : "false");
+  }
+  const day = state.day + 1;
+  const lines = [];
+  let title, detail;
+  if (state.chart === "profit") {
+    title = "Cumulative contribution profit · KRW";
+    const replay = cumulativeProfit(state.episode);
+    lines.push({points: replay, color: replayColor});
+    detail = "Day " + day + " · Replay " + money(replay[state.day][1]);
+    const other = matchedEpisode();
+    if (other) {
+      const comparison = cumulativeProfit(other);
+      lines.push({points: comparison, color: comparisonColor, dashed: true});
+      detail += " · Compare " + money(comparison[state.day][1]);
+    } else {
+      detail += " · No matching comparison window";
+    }
+  } else if (state.chart === "reward") {
+    const unit = trained ? "points" : "KRW";
+    title = "Daily replay reward · " + unit;
+    detail = "Daily reward unavailable for this window";
+    if (state.episode.days.every((item) => Number.isFinite(item.reward))) {
+      lines.push({points: state.episode.days.map((item, i) => [i + 1, item.reward]), color: replayColor});
+      detail = "Day " + day + " · " + numbers.format(currentDay().reward) + " " + unit;
+    }
+  } else {
+    title = "Training · Rolling mean episode reward (points)";
+    const curve = state.curves[state.record.key];
+    detail = "Training curve unavailable for this policy";
+    if (curve?.length) {
+      lines.push({points: curve, color: replayColor});
+      const [step, reward] = curve.at(-1);
+      detail = "Step " + numbers.format(step) + " · " + numbers.format(reward) + " points";
+    }
+  }
+  text("chart-title", title);
+  text("chart-detail", detail);
+  get("result-chart").hidden = !lines.length;
+  if (lines.length) plotSeries(lines, state.chart === "training" ? null : day);
+}
+
 function updateResult() {
   const selected = state.average.get(state.record.key);
   const reference = state.average.get("selective");
-  text("overall-profit", money(selected.profit));
-  text("overall-context",
-    numbers.format(selected.visits) + " visits · " + percent(selected.optOuts) + " opt-outs · " +
-    state.record.episodes.length + " episodes");
+  const compared = state.average.get(state.comparison.key);
+  const count = state.record.episodes.length, otherCount = state.comparison.episodes.length;
+  text("overall-context", count === otherCount ? count + " evaluation windows each"
+    : "Evaluation windows · Replay " + count + " · Compare " + otherCount);
+  for (const [prefix, item] of [["overall", selected], ["comparison", compared]]) {
+    text(prefix + "-profit", money(item.profit));
+    text(prefix + "-opt-outs", percent(item.optOuts));
+    text(prefix + "-worst", percent(item.worst));
+    get(prefix + "-worst").classList.toggle("worse", item.worst > state.personas.size * 0.05);
+    text(prefix + "-visits", numbers.format(item.visits));
+    text(prefix + "-coupons", numbers.format(item.coupons));
+  }
   const ref = get("reference");
   ref.hidden = false;
   ref.classList.remove("better", "worse");
@@ -314,6 +486,7 @@ function updateResult() {
   get("episode-opt-outs").classList.toggle("worse", episode.optOuts > state.personas.size * 0.05);
   text("episode-visits", episode.visits);
   text("episode-coupons", episode.coupons);
+  updateChart();
 }
 
 function clockMinutes() {
@@ -387,13 +560,18 @@ function selectRecord(index) {
     new Option(seasonForDate(episode.start_date).name + " · " +
       Number(episode.start_date.slice(5, 7)) + "/" + Number(episode.start_date.slice(8, 10)), i)));
   text("current-record", state.record.label);
-  text("project-reward", state.record.reward_label || "Unavailable");
+  const rewardLabels = {
+    ppo_v1: "Profit ÷ 4,800",
+    ppo_v2: "Profit ÷ 4,800 − risk",
+  };
+  text("project-reward", rewardLabels[state.record.key] || "Profit in KRW");
   get("project-reward").title = state.record.reward_label || "Unavailable";
   selectEpisode(0);
 }
 
-async function fetchJson(path) {
+async function fetchJson(path, fallback) {
   const response = await fetch(path);
+  if (response.status === 404 && fallback !== undefined) return fallback;
   if (!response.ok) throw new Error(path + " returned HTTP " + response.status);
   return response.json();
 }
@@ -408,27 +586,40 @@ async function load() {
       notice.append(code, " and open http://127.0.0.1:8000.");
       return;
     }
-    const [replay, personas] = await Promise.all([fetchJson("data/replays.json"), fetchJson("data/personas.json")]);
-    if (!replay.project || !replay.records?.length || !replay.records.every((item) =>
+    const [replay, personas, v2, curves] = await Promise.all([
+      fetchJson("data/replays.json"),
+      fetchJson("data/personas.json"),
+      fetchJson("data/replays_v2.json", { records: [] }),
+      fetchJson("data/learning_curves.json", {}),
+    ]);
+    const records = [...replay.records, ...v2.records];
+    if (!replay.project || !records.length || !records.every((item) =>
       item.episodes?.length && item.episodes.every((episode) => episode.days?.length))) {
       throw new Error("No complete replay episodes found");
     }
     state.project = replay.project;
-    state.records = replay.records;
+    state.records = records;
+    state.curves = curves;
     for (const persona of personas) state.personas.set(String(persona.customer_id), persona);
     for (const record of state.records) state.average.set(record.key, average(record));
     text("store-name", replay.project.name);
     text("project-period", "1 day · " + replay.project.episode_days + " days");
-    get("records").replaceChildren(...state.records.map((record, i) => {
-      const label = record.key === "selective" ? "Weekly outreach" : record.label;
-      return new Option(label, i);
-    }));
-    const trained = state.records.findIndex((record) => record.key === "ppo_v1" || /PPO/i.test(record.label));
-    const reference = state.records.findIndex((record) => record.key === "selective");
-    const first = trained >= 0 ? trained : Math.max(0, reference);
+    for (const id of ["records", "comparison"]) {
+      get(id).replaceChildren(...state.records.map((record, i) => {
+        const label = record.key === "selective" ? "Weekly outreach" : record.label.replace(/^Trained policy /, "");
+        return new Option(label, i);
+      }));
+    }
+    const first = ["ppo_v2", "ppo_v1", "selective"]
+      .map((key) => state.records.findIndex((record) => record.key === key))
+      .find((index) => index >= 0) ?? 0;
     get("records").value = first;
+    const initial = state.records.findIndex((record) => record.key === "ppo_v1");
+    const comparison = initial >= 0 ? initial : 0;
+    get("comparison").value = comparison;
+    state.comparison = state.records[comparison];
     selectRecord(first);
-    for (const id of ["records", "episodes", "play"]) get(id).disabled = false;
+    for (const id of ["records", "comparison", "episodes", "play"]) get(id).disabled = false;
     get("load-state").hidden = true;
   } catch (error) {
     text("load-state", "Replay unavailable. " + error.message);
@@ -436,6 +627,14 @@ async function load() {
 }
 
 get("records").onchange = (event) => selectRecord(Number(event.target.value));
+get("comparison").onchange = (event) => {
+  state.comparison = state.records[Number(event.target.value)];
+  updateResult();
+};
+for (const button of chartButtons) {
+  button.onclick = () => { state.chart = button.dataset.chart; updateChart(); };
+}
+new ResizeObserver(updateChart).observe(get("result-chart"));
 get("episodes").onchange = (event) => selectEpisode(Number(event.target.value));
 get("previous").onclick = () => setDay(state.day - 1);
 get("next").onclick = () => setDay(state.day + 1);
@@ -452,7 +651,7 @@ function position(x, y, z = 0) {
 function polygon(points, fill) {
   ctx.beginPath();
   ctx.moveTo(...points[0]);
-  for (const point of points.slice(1)) ctx.lineTo(...point);
+  for (let i = 1; i < points.length; i++) ctx.lineTo(...points[i]);
   ctx.closePath();
   ctx.fillStyle = fill;
   ctx.fill();
@@ -614,14 +813,16 @@ function tower(x, y, width, depth, height, wall, roof, kind, dark) {
 function plaque(x, y, width, z, height, label, fill, ink) {
   const [px, py] = position(x, y, z + height);
   ctx.save();
-  ctx.transform(view.scale, view.scale * 0.46, 0, view.scale, px, py);
+  const widthPx = width * view.scale;
+  const heightPx = height * view.scale;
+  ctx.transform(1, 0.46, 0, 1, px, py);
   ctx.fillStyle = fill;
-  ctx.fillRect(0, 0, width, height);
+  ctx.fillRect(0, 0, widthPx, heightPx);
   ctx.fillStyle = ink;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = "750 " + height * 0.51 + "px system-ui, sans-serif";
-  ctx.fillText(label, width / 2, height * 0.53, width - 0.2);
+  ctx.font = "700 " + heightPx * 0.51 + "px system-ui, sans-serif";
+  ctx.fillText(label, widthPx / 2, heightPx * 0.53, widthPx - 0.2 * view.scale);
   ctx.restore();
 }
 
@@ -745,7 +946,8 @@ function table(x, y, cloth) {
   box(x + 0.59, y + 0.34, 0.19, 0.19, 0.17, "#eee8d6", 1.28);
   for (const yOffset of [-0.69, 1.34]) {
     box(x + 0.24, y + yOffset, 0.51, 0.53, 0.54, "#a38061", 0.24);
-    box(x + 0.24, y + yOffset, 0.51, 0.13, 0.35, "#9d795c", 0.76);
+    const back = yOffset < 0 ? yOffset : yOffset + 0.4;
+    box(x + 0.24, y + back, 0.51, 0.13, 0.35, "#9d795c", 0.76);
   }
 }
 
@@ -772,7 +974,26 @@ const approaches = {
   resident: [[15.9, 36.1], [17.0, 29.6], [17.2, 25.4], mainEntrance],
   leisure: [[30.7, 7.02], [26.4, 8.3], [26.5, 19.1], [24.9, 24.1], mainEntrance],
 };
-const riversideExit = [[17.55, 14.6], [20.0, 10.04], [20.0, 7.58], [24.3, 7.58], [28.0, 7.02], [30.7, 7.02]];
+// Visual assumptions: replay files give visitors by day. Arrival times, seating,
+// and dwell times illustrate those visits. The two aisles stay free of furniture.
+const cafeTables = [
+  [18.65, 11.6], [10.1, 16.7], [22.2, 15.7], [12.7, 6.97],
+  [13.2, 20.25], [22.2, 19.8], [9.55, 6.97], [18.65, 15.7],
+  [10.1, 20.25], [22.2, 11.6], [22.25, 6.97], [13.2, 16.7],
+  [18.65, 19.8], [15.9, 6.97],
+];
+const serviceAisleY = 14.18;
+const centerAisleX = 17.18;
+const eastAisleX = 20.55;
+const westAisleX = 11.95;
+const deckAisleY = 8.98;
+const visitSpan = 0.42;
+const openingHeadStart = 0.67;
+const serviceStart = 0.20;
+const serviceEnd = 0.29;
+const sitDown = 0.46;
+const standUp = 0.78;
+const visitorPlans = new WeakMap();
 const outfit = {
   office: ["#325f69", "#3a586e", "#8badb8", "#b09483", "#5e7784", "#b9beb2"],
   resident: ["#849677", "#9b7061", "#798f9f", "#9e8d61", "#977e8e", "#567f79"],
@@ -783,7 +1004,7 @@ const skin = ["#d6aa84", "#c29372", "#e1b490", "#b98163", "#d4a17d"];
 const hair = ["#454241", "#353737", "#5c5148", "#383c38"];
 const bubbles = [];
 
-function person(x, y, z, persona, visitor, rainy, step, phase) {
+function person(x, y, z, persona, visitor, rainy, step, phase, seatedDirection = 0) {
   const appearance = Math.abs(Number(persona?.appearance || visitor?.customer_id || 0));
   const kind = persona?.style || "resident";
   const size = persona?.age_group === "older" ? 0.91 : 0.96 + (appearance % 7) * 0.018;
@@ -794,8 +1015,18 @@ function person(x, y, z, persona, visitor, rainy, step, phase) {
   const walk = 0.09 * Math.sin(step * 9 + appearance);
   z += 0.02;
   plane(x - 0.07, y - 0.07, 0.54, 0.47, "rgba(35, 52, 47, 0.18)", z);
-  box(x + 0.03, y + walk, 0.16 * size, 0.19 * size, 0.41 * size, trousers, z);
-  box(x + 0.22, y - walk, 0.16 * size, 0.19 * size, 0.41 * size, trousers, z);
+  if (seatedDirection) {
+    // Bent knees toward the tabletop, with the hips resting on the chair.
+    const knee = seatedDirection > 0 ? y + 0.23 : y - 0.16;
+    for (const dx of [0.03, 0.22]) {
+      box(x + dx, knee, 0.16 * size, 0.14, 0.29, trousers, z + 0.22);
+      box(x + dx, Math.min(knee, y), 0.16 * size, 0.35, 0.12, trousers, z + 0.49);
+    }
+    z += 0.21;
+  } else {
+    box(x + 0.03, y + walk, 0.16 * size, 0.19 * size, 0.41 * size, trousers, z);
+    box(x + 0.22, y - walk, 0.16 * size, 0.19 * size, 0.41 * size, trousers, z);
+  }
   box(x, y, 0.4 * size, 0.25 * size, 0.5 * size, shirt, z + 0.39 * size);
   box(x + 0.066, y + 0.02, 0.26 * size, 0.235 * size, 0.25 * size, face, z + 0.86 * size);
   box(x + 0.06, y + 0.004, 0.273 * size, 0.253 * size, 0.07 * size,
@@ -804,40 +1035,70 @@ function person(x, y, z, persona, visitor, rainy, step, phase) {
     box(x + 0.13, y + 0.26 * size, 0.14, 0.045, kind === "staff" ? 0.34 : 0.14,
       kind === "staff" ? "#d5be95" : "#ddd4b8", z + (kind === "staff" ? 0.43 : 0.69));
   }
-  if (visitor && phase > 0.63) box(x + 0.42, y + 0.09, 0.12, 0.12, 0.22, "#eee5cd", z + 0.59);
+  if (visitor && phase > serviceEnd) box(x + 0.42, y + 0.09, 0.12, 0.12, 0.22, "#eee5cd", z + 0.59);
   if (rainy && z < 0.2) {
     box(x + 0.25, y + 0.17, 0.056, 0.056, 0.9, "#586e68", z + 0.64);
     const canopy = ["#477d8c", "#7d6378", "#80905d", "#a76b50"][appearance % 4];
     box(x - 0.2, y - 0.26, 0.85, 0.84, 0.12, canopy, z + 1.45);
     box(x - 0.02, y - 0.08, 0.49, 0.47, 0.15, canopy, z + 1.57);
   }
-  if (visitor && phase >= 0.53 && phase < 0.76) {
+  if (visitor && phase >= serviceStart && phase < serviceEnd) {
     const [sx, sy] = position(x + 0.22, y + 0.13, z + 1.55);
     circle(sx, sy, Math.max(2, view.scale * 0.13), visitor.redeemed_coupon ? "#bb793d" : "#267b58");
     bubbles.push({ x: sx, y: sy, label: visitor.redeemed_coupon ? "Coupon used" : "Purchased" });
   }
 }
 
+function makeVisitorPlans(day) {
+  const firstArrival = day.visitors.length > 1 ? -visitSpan * openingHeadStart : 0;
+  const lastArrival = 1 - visitSpan;
+  return day.visitors.map((visitor, index) => {
+    const persona = state.personas.get(String(visitor.customer_id));
+    const approach = approaches[persona?.style] || approaches.resident;
+    const start = firstArrival + (lastArrival - firstArrival) * index / Math.max(1, day.visitors.length - 1);
+    const counter = [11 + index % 4 * 1.14, serviceAisleY];
+    const entranceAisle = [centerAisleX, serviceAisleY];
+    const inbound = [...approach, entranceAisle, counter];
+    const [x, y] = cafeTables[index % cafeTables.length];
+    const farChair = Math.floor(index / cafeTables.length) % 2 === 1;
+    const seat = [x + 0.31, y + (farChair ? -0.56 : 1.44)];
+    const deck = y < 9.25;
+    const aisleX = x < centerAisleX ? westAisleX : eastAisleX;
+    const branch = deck
+      ? [[eastAisleX, serviceAisleY], [eastAisleX, deckAisleY], [x + 1.38, deckAisleY], [x + 1.38, seat[1]]]
+      : [[aisleX, serviceAisleY], [aisleX, seat[1]]];
+    const toSeat = [counter, ...branch, seat];
+    const leave = [seat, ...branch.slice().reverse()];
+    if (persona?.style === "leisure") {
+      // Leave through the open gap in the back wall, then follow the park path.
+      if (deck) leave.splice(2, leave.length - 2, [x + 1.38, deckAisleY]);
+      else leave.push([eastAisleX, serviceAisleY], [eastAisleX, deckAisleY]);
+      leave.push([26.4, deckAisleY], [30.7, 7.02]);
+    } else {
+      leave.push(entranceAisle, ...approach.slice().reverse());
+    }
+    return { visitor, persona, start, inbound, toSeat, seat, leave, direction: farChair ? 1 : -1 };
+  });
+}
+
 function visitorsForFrame(day, rainy, objects) {
   if (!day) return;
-  const people = day.visitors;
+  if (!visitorPlans.has(day)) visitorPlans.set(day, makeVisitorPlans(day));
   const fraction = progress();
-  for (const [index, visitor] of people.entries()) {
-    const persona = state.personas.get(String(visitor.customer_id));
-    const start = index === 0 ? -0.012 : 0.04 + index / people.length * 0.75;
-    const phase = (fraction - start) / 0.17;
-    if (phase < 0 || phase > 1) continue;
-    const approach = approaches[persona?.style] || approaches.resident;
-    const counter = [11 + index % 4 * 1.11, 14.61 + index % 2 * 0.7];
-    const inbound = [...approach, [17.16, 19.45], [16.45, 16.75], counter];
-    const outbound = persona?.style === "leisure"
-      ? [counter, ...riversideExit]
-      : [counter, [14.83, 17.54], [17.16, 20.91], mainEntrance, ...approach.slice(0, -1).reverse()];
-    const [x, y] = phase <= 0.64
-      ? pathPoint(inbound, Math.min(1, phase / 0.51))
-      : pathPoint(outbound, (phase - 0.64) / 0.36);
+  for (const plan of visitorPlans.get(day)) {
+    const phase = (fraction - plan.start) / visitSpan;
+    if (phase < 0 || phase >= 1) continue;
+    let point;
+    const seated = phase >= sitDown && phase < standUp;
+    if (phase < serviceStart) point = pathPoint(plan.inbound, phase / serviceStart);
+    else if (phase < serviceEnd) point = plan.inbound[plan.inbound.length - 1];
+    else if (phase < sitDown) point = pathPoint(plan.toSeat, (phase - serviceEnd) / (sitDown - serviceEnd));
+    else if (seated) point = plan.seat;
+    else point = pathPoint(plan.leave, (phase - standUp) / (1 - standUp));
+    const [x, y] = point;
     const z = x > 8.65 && x < 24.75 && y > 6.1 && y < 23.08 ? 0.24 : 0.02;
-    objects.push({ depth: x + y, draw: () => person(x, y, z, persona, visitor, rainy, phase * 23, phase) });
+    objects.push({ depth: x + y, draw: () => person(x, y, z, plan.persona, plan.visitor,
+      rainy, phase * 23, phase, seated ? plan.direction : 0) });
   }
 }
 
@@ -911,7 +1172,7 @@ function draw(seconds) {
   add(22.7, () => person(11.01, 11.38, 0.24, { style: "staff", appearance: 3 }, null, false, 0, 0));
   add(26.35, pastryCounter);
   add(26.83, () => person(15.44, 11.49, 0.24, { style: "staff", appearance: 6 }, null, false, 0, 0));
-  for (const [x, y] of [[12.4, 6.97], [22.86, 6.97], [19.3, 12.4], [21.8, 13.6], [19.65, 17.31], [22.16, 18.46], [10.95, 18.59], [13.5, 20.25]]) {
+  for (const [x, y] of cafeTables) {
     add(x + y + 0.6, () => table(x, y, "#b4b39a"));
   }
   for (const [x, y] of [[8.9, 21.65], [23.82, 10.08], [23.7, 21.55], [9.9, 23.7], [23.75, 23.75]]) {
@@ -941,11 +1202,20 @@ function resize() {
   view.scale = Math.max(5, Math.min(view.width / (small ? 40 : 80), view.height / (small ? 47 : 49), 22));
 }
 
+// A canvas frame rate sufficient for walking and drifting clouds, including on
+// high refresh-rate screens. Playback time still uses elapsed real time.
+const activeFrameMs = 1000 / 30;
+const idleFrameMs = 1000 / 12;
 function frame(now) {
+  if (state.lastFrame && now - state.lastFrame < (state.playing ? activeFrameMs : idleFrameMs) - 1) {
+    requestAnimationFrame(frame);
+    return;
+  }
   const delta = state.lastFrame ? Math.min(0.25, (now - state.lastFrame) / 1000) : 0;
   state.lastFrame = now;
   if (state.playing) {
     const duration = 60 * (state.project.closing_hour - state.project.opening_hour);
+    const previousMinute = Math.floor(state.minute);
     const nextMinute = state.minute + delta * Number(get("speed").value);
     if (nextMinute >= duration) {
       if (state.day + 1 < state.episode.days.length) {
@@ -958,7 +1228,7 @@ function frame(now) {
     } else {
       state.minute = nextMinute;
     }
-    updateClock();
+    if (Math.floor(state.minute) !== previousMinute) updateClock();
   }
   draw(now / 1000);
   requestAnimationFrame(frame);

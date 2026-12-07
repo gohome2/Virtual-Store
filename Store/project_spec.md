@@ -6,8 +6,8 @@
 | --- | --- |
 | Store | Yeouido Riverside Café, a virtual café serving drinks and pastries. |
 | Location and trade area | Near [Yeouido Hangang Park](https://english.seoul.go.kr/hangang-parks/) in Yeongdeungpo-gu, Seoul. The assumed trade area includes the park, nearby offices, and residences. |
-| Replay layout | The café sits beside the Han River, with an open terrace facing the water. The office and apartment buildings sit across the street on the inland side. |
-| Replay hosting | Vercel serves the saved HTML page and its two JSON files from `Store/public`. Simulation and training run locally. |
+| Replay layout | The café sits beside the Han River, with an open terrace facing the water. The replay depicts 14 two-seat tables. Customer arrival and seating times are visual assumptions used to show more of the recorded visits together. The office and apartment buildings sit across the street on the inland side. |
+| Replay hosting | Vercel serves the saved HTML page, replay records, personas and downsampled training curves from `Store/public`. Simulation and training run locally. |
 | Calendar seasons | The replay and evaluation summary use Seoul's calendar seasons. Spring is March–May, summer June–August, autumn September–November, and winter December–February. A 30-day evaluation window is grouped by its midpoint date for seasonal comparisons. |
 | Main customers | Assumed to be adult office workers, local residents, and park visitors. |
 | Customer scale | Assumption: 100 registered customers, one per persona, all initially opted in to receive outreach. |
@@ -57,9 +57,10 @@ Use spending or value clues from each synthetic profile. When the profile provid
 
 ## 5. Reward
 
-| Version | Formula | Reason |
-| --- | --- | --- |
-| v1 | Daily contribution profit ÷ ₩4,800. | One full-price sale earns one point. This establishes a profit-only baseline so the separate 5% opt-out limit can reveal any cost of optimizing sales in isolation. |
+| Version | Formula | Reason | Result |
+| --- | --- | --- | --- |
+| v1 | Daily contribution profit ÷ ₩4,800. | One full-price sale earns one point. This establishes a profit-only baseline so the separate 5% opt-out limit can reveal any cost of optimizing sales in isolation. | Retained as the guide’s fallback. Mean profit ₩1,406,000. Opt-outs exceeded 5% in all 12 windows and reached 81%. |
+| v2 | Daily contribution profit ÷ ₩4,800, minus 0.10 reward points when an executed menu message or coupon leaves the customer's fatigue at 60 or higher. | Charge for every contact that creates opt-out risk, including contacts where the customer stays. The penalty is the 10% modeled opt-out probability times an assumed loss of one reward point. Evaluate actual opt-outs against the 5% limit in each window. | Reverted. Mean profit ₩1,356,000 (₩50,000 less than v1). Mean opt-outs fell to 3.4%, with 41% in the window starting 2025-09-28. |
 
 ## 6. Change Log
 
@@ -88,3 +89,8 @@ Record each change, why it was made, and its result.
 | 2026-11-16 | Completed 60,416 PPO training steps and the initial held-out evaluation. | Run the full training requested by the user. | Saved the model, learning curve, 1,000 experience samples, and replay. Mean 30-day profit was ₩1,406,000, with a worst opt-out share of 81%, above the 5% limit. |
 | 2026-11-16 | Added four calendar seasons to the scene and the evaluation summary. | Show spring, summer, autumn, and winter as requested. | Checked spring blossoms, summer green, autumn foliage, and winter bare branches. Each seasonal comparison uses three evaluation windows grouped by midpoint date. |
 | 2026-11-30 | Configured static replay hosting for Vercel projects rooted at the repository, `Store`, or `Store/public`. | Vercel tried to start a Python web server and could not find an entrypoint. | Local Vercel builds from all three roots produced the replay page and both JSON files. |
+| 2026-11-30 | Added the v2 risky-contact penalty, archived the v1 reward, and added versioned v2 outputs to the training menu. | V1 increased profit but exceeded the opt-out limit in every evaluation window. | The 2,048-step v2 menu trial passed. The v2 curve records episode reward and contribution profit in KRW. The v2 evaluation report compares reward terms, business metrics and executed actions with v1 and the test rules. Full training and evaluation are pending. |
+| 2026-11-30 | Completed the 60,416-step v2 run and compared v1 and v2 across the twelve fixed evaluation windows. Restored the v1 reward. | Apply the 5% limit to every window. | V2 met the limit in 11 of 12 windows. The remaining window reached 41%. V1 is the course fallback. Selective weekly outreach was the highest-profit feasible policy at ₩1,255,100 and 0% worst-window opt-outs. |
+| 2026-11-30 | Summarized five observed policy rules and recorded a comparison row for each reward version. | Explain the decisions and the remaining policy weakness. | The v1 log shows coupons concentrated among customers already near maximum fatigue. |
+| 2026-11-30 | Added same-window comparisons, daily reward charts, training curves and source credits to the replay. | Show the trade-off between profit and opt-outs with matched evaluation data. | The replay opens with the latest attempt, v2, against v1. Each training curve is sampled to 500 points. |
+| 2026-11-30 | Added six tables and extended the illustrated visits. | Show more of the day's recorded customers in the café at once. | The scene has 14 tables and 28 seats, with per-day route caching and capped redraw rates. |

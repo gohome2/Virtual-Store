@@ -1,5 +1,6 @@
 """Export the completed baseline and PPO evaluation logs for the Canvas replay."""
 
+import argparse
 import csv
 import json
 import math
@@ -16,9 +17,12 @@ from config import (
     PUBLIC_DIR,
     RESULTS_DIR,
 )
-from env import ACTION_NAMES, COUPON, FULL_PRICE_CONTRIBUTION_KRW, RAIN_THRESHOLD_MM
+from env import ACTION_NAMES, COUPON, FULL_PRICE_CONTRIBUTION_KRW, OPT_OUT_FATIGUE, RAIN_THRESHOLD_MM
+from reward_v2 import RISK_CONTACT_PENALTY
 
 PROJECT_NAME = "Yeouido Riverside Café"
+# Display sample requested in the guide. The full training curves stay in results/.
+MAX_CURVE_POINTS = 500
 OLDER_ADULT_AGE = 65
 OFFICE_TERMS = ("사무", "비서", "회계", "경리", "행정", "금융", "보험", "조사")
 LEISURE_TERMS = ("산책", "조깅", "자전거", "한강", "공원", "등산", "트레킹")
@@ -166,7 +170,12 @@ def _record(path, customers, key, label):
                 f"customers on {calendar_date}"
             )
         days[calendar_date]["visitors"].sort(key=lambda visitor: visitor["customer_id"])
-    if key == "ppo_v1":
+    if key == "ppo_v2":
+        reward_label = (
+            f"Daily contribution profit ÷ {FULL_PRICE_CONTRIBUTION_KRW:,}"
+            f" − {RISK_CONTACT_PENALTY:.2f} per contact ending at fatigue ≥ {OPT_OUT_FATIGUE}"
+        )
+    elif key == "ppo_v1":
         reward_label = f"Daily contribution profit ÷ {FULL_PRICE_CONTRIBUTION_KRW:,}"
     else:
         reward_label = "Daily contribution profit in KRW"
@@ -181,6 +190,40 @@ def _record(path, customers, key, label):
     }
 
 
+def _write_payloads(output_dir, payloads):
+    output_dir.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=output_dir) as scratch:
+        for name, payload in payloads.items():
+            content = json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+            (Path(scratch) / name).write_text(content + "\n", encoding="utf-8")
+        for name in payloads:
+            (Path(scratch) / name).replace(output_dir / name)
+
+
+def _learning_curves(results_dir, output_dir):
+    saved_path = output_dir / "learning_curves.json"
+    curves = json.loads(saved_path.read_text(encoding="utf-8")) if saved_path.is_file() else {}
+    for version in ("v1", "v2"):
+        path = results_dir / f"learning_curve_{version}.csv"
+        if not path.is_file():
+            continue
+        points = []
+        with path.open(encoding="utf-8-sig", newline="") as stream:
+            reader = csv.DictReader(stream, strict=True)
+            _check_columns(reader, {"training_step", "rolling_mean_reward"}, path)
+            for row in reader:
+                step = int(row["training_step"])
+                reward = float(row["rolling_mean_reward"])
+                if not math.isfinite(reward) or (points and step <= points[-1][0]):
+                    raise ValueError(f"{path}:{reader.line_num}: invalid training curve point")
+                points.append([step, reward])
+        if len(points) > MAX_CURVE_POINTS:
+            stride = (len(points) - 1) / (MAX_CURVE_POINTS - 1)
+            points = [points[round(index * stride)] for index in range(MAX_CURVE_POINTS)]
+        curves[f"ppo_{version}"] = points
+    return curves
+
+
 def export_replay(
     logs_dir: Path = RESULTS_DIR / "logs",
     personas_path: Path = DATA_DIR / "personas.csv",
@@ -189,11 +232,21 @@ def export_replay(
     """Write the replay and minimal persona JSON files. Return the record count."""
     personas = _load_personas(personas_path)
     customers = set(personas)
+    # Baseline validation can run again even after the original v1 log is archived.
+    existing_path = output_dir / "replays.json"
+    saved_v1 = None
+    if existing_path.is_file():
+        existing = json.loads(existing_path.read_text(encoding="utf-8"))
+        saved_v1 = next((r for r in existing["records"] if r["key"] == "ppo_v1"), None)
     records = []
     for key, label, filename in RECORDS:
         path = logs_dir / filename
-        if key == "ppo_v1" and not path.exists():
-            continue
+        if key == "ppo_v1":
+            if saved_v1 is not None:
+                records.append(saved_v1)
+                continue
+            if not path.exists():
+                continue
         records.append(_record(path, customers, key, label))
 
     replay = {
@@ -209,16 +262,30 @@ def export_replay(
     payloads = {
         "replays.json": replay,
         "personas.json": [personas[customer_id] for customer_id in sorted(personas)],
+        "learning_curves.json": _learning_curves(logs_dir.parent, output_dir),
     }
-    output_dir.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=output_dir) as scratch:
-        for name, payload in payloads.items():
-            content = json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
-            (Path(scratch) / name).write_text(content + "\n", encoding="utf-8")
-        for name in payloads:
-            (Path(scratch) / name).replace(output_dir / name)
+    _write_payloads(output_dir, payloads)
     return len(records)
 
 
+def export_v2_replay(
+    logs_dir: Path = RESULTS_DIR / "logs",
+    personas_path: Path = DATA_DIR / "personas.csv",
+    output_dir: Path = PUBLIC_DIR / "data",
+) -> None:
+    customers = set(_load_personas(personas_path))
+    record = _record(logs_dir / "ppo_v2.csv", customers, "ppo_v2", "Trained policy PPO v2")
+    _write_payloads(output_dir, {
+        "replays_v2.json": {"records": [record]},
+        "learning_curves.json": _learning_curves(logs_dir.parent, output_dir),
+    })
+
+
 if __name__ == "__main__":
-    print(f"Exported {export_replay()} replay records to {PUBLIC_DIR / 'data'}")
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--v2", action="store_true", help="export the completed PPO v2 evaluation")
+    if cli.parse_args().v2:
+        export_v2_replay()
+        print(f"Wrote the PPO v2 replay to {PUBLIC_DIR / 'data' / 'replays_v2.json'}")
+    else:
+        print(f"Exported {export_replay()} replay records to {PUBLIC_DIR / 'data'}")
